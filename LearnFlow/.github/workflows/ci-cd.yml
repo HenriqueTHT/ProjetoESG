@@ -1,0 +1,71 @@
+
+name: CI/CD - ProjetoESG
+
+on:
+  push:
+    branches:
+      - principal
+
+  pull_request:
+    branches:
+      - principal
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # INTEGRACAO CONTINUA
+  ci:
+    name: Integracao Continua
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Baixar codigo do repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Restaurar dependencias
+        run: dotnet restore LearnFlow/LearnFlow.sln
+
+      - name: Compilar projeto
+        run: dotnet build LearnFlow/LearnFlow.sln --configuration Release --no-restore
+
+      - name: Executar testes
+        run: dotnet test LearnFlow/LearnFlow.sln --configuration Release --no-build
+
+  # ENTREGA CONTINUA
+  cd:
+    name: Entrega Continua
+    runs-on: ubuntu-latest
+    needs: ci
+
+    if: github.event_name == 'push' && github.ref == 'refs/heads/principal'
+
+    steps:
+      - name: Baixar codigo do repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Restaurar dependencias
+        run: dotnet restore LearnFlow/LearnFlow.csproj
+
+      - name: Publicar aplicacao
+        run: dotnet publish LearnFlow/LearnFlow.csproj --configuration Release --no-restore --output ./publish
+
+      - name: Armazenar artefato publicado
+        uses: actions/upload-artifact@v4
+        with:
+          name: ProjetoESG-publish
+          path: publish/
+          if-no-files-found: error
+          retention-days: 30
